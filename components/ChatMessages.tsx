@@ -90,7 +90,7 @@ export default function ChatMessages({ messages, loading, voiceState, onSuggesti
                 <p className="text-xs font-bold text-orange-600 uppercase tracking-wider mb-1.5">
                   🛒 Tap to add to cart
                 </p>
-                <MenuItemButtons items={msg.items.map((item) => item.name)} />
+                <MenuItemButtons items={msg.items} />
               </div>
             )}
           </div>

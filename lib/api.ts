@@ -1,30 +1,41 @@
 import axios from "axios";
 const BASE = "http://localhost:8000";
 
+// A single prior conversation turn, replayed to the (stateless) backend so the
+// waiter keeps context. Roles match the backend's ChatTurn schema.
+export interface HistoryTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
 export interface MenuResponse {
   response_text: string;
-  items: { name: string }[];
+  items: { id: number; name: string }[];
   transcript?: string;
   audio_base64?: string;
   audio_mime?: string;
 }
 
 // ── Text query (non-streaming, kept for reference) ────────────────
-export async function sendTextQuery(query: string): Promise<MenuResponse> {
-  const res = await axios.post<MenuResponse>(`${BASE}/menu`, { query });
+export async function sendTextQuery(
+  query: string,
+  history: HistoryTurn[] = []
+): Promise<MenuResponse> {
+  const res = await axios.post<MenuResponse>(`${BASE}/menu`, { query, history });
   return res.data;
 }
 
 // ── Text streaming ────────────────────────────────────────────────
 export async function sendTextQueryStream(
   query: string,
+  history: HistoryTurn[],
   onToken: (token: string) => void,
-  onDone: (items: { name: string }[]) => void
+  onDone: (items: { id: number; name: string }[]) => void
 ): Promise<void> {
   const res = await fetch(`${BASE}/menu/stream`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, history }),
   });
 
   const reader = res.body!.getReader();
@@ -56,13 +67,15 @@ export async function sendTextQueryStream(
 // ── Voice streaming ───────────────────────────────────────────────
 export async function sendVoiceQueryStream(
   audioBlob: Blob,
+  history: HistoryTurn[],
   onTranscript: (text: string) => void,
-  onText: (text: string, items: { name: string }[]) => void,
+  onText: (text: string, items: { id: number; name: string }[]) => void,
   onAudioChunk: (base64: string) => void,
   onDone: () => void
 ): Promise<void> {
   const form = new FormData();
   form.append("audio", audioBlob, "voice.webm");
+  form.append("history", JSON.stringify(history));
 
   const res = await fetch(`${BASE}/menu/voice/stream`, {
     method: "POST",
@@ -98,9 +111,13 @@ export async function sendVoiceQueryStream(
 }
 
 // ── Voice non-streaming (kept, still used as fallback) ────────────
-export async function sendVoiceQuery(audioBlob: Blob): Promise<MenuResponse> {
+export async function sendVoiceQuery(
+  audioBlob: Blob,
+  history: HistoryTurn[] = []
+): Promise<MenuResponse> {
   const form = new FormData();
   form.append("audio", audioBlob, "voice.webm");
+  form.append("history", JSON.stringify(history));
   const res = await axios.post<MenuResponse>(`${BASE}/menu/voice`, form, {
     headers: { "Content-Type": "multipart/form-data" },
   });

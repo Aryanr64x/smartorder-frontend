@@ -1,7 +1,7 @@
 export interface Message {
   role: "user" | "bot";
   content: string;
-  items?: { name: string }[];
+  items?: { id: number; name: string }[];
   isVoice?: boolean; // was this message triggered by voice?
 }
  

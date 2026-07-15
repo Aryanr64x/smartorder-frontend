@@ -1,6 +1,6 @@
 "use client";
 import { useState, useRef, useCallback, useEffect } from "react";
-import { sendVoiceQueryStream, sendTextQueryStream } from "../../lib/api";
+import { sendVoiceQueryStream, sendTextQueryStream, HistoryTurn } from "../../lib/api";
 import { useCart } from "../../components/CartContext";
 import { Message, VoiceState } from "../../interfaces";
 import VoiceButton from "../../components/VoiceButton";
@@ -9,6 +9,8 @@ import VoiceOverlay from "../../components/VoiceOverlay";
 import CartDrawer from "../../components/CartDrawer";
 
 // ── VAD config ─────────────────────────────────────────────────────
+
+
 const CALIBRATION_MS = 300;
 const SILENCE_DELAY_MS = 1800;
 const SPEECH_MIN_MS = 400;
@@ -25,6 +27,24 @@ export default function Home() {
   const [vadLevel, setVadLevel] = useState(0);
 
   const { totalItems } = useCart();
+
+  // Mirror of `messages` so async senders can read the transcript-so-far without
+  // a stale closure. The backend is stateless, so we replay this history each call.
+  const messagesRef = useRef<Message[]>(messages);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
+
+  // Build the history payload from what's already on screen. We cap it to the
+  // last few turns to keep the prompt (and token cost) bounded, and drop empty
+  // bubbles (e.g. the in-progress bot placeholder / voice "🎙️ …" placeholder).
+  const buildHistory = useCallback((): HistoryTurn[] => {
+    return messagesRef.current
+      .filter((m) => m.content && m.content.trim() && m.content.trim() !== "🎙️ …")
+      .slice(-10)
+      .map((m) => ({
+        role: m.role === "user" ? "user" : "assistant",
+        content: m.content.replace(/^🎙️\s*/, ""),
+      }));
+  }, []);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -99,6 +119,9 @@ export default function Home() {
     setVoiceState("processing");
     setLoading(true);
 
+    // Snapshot history BEFORE we add the placeholder bubbles for this turn.
+    const history = buildHistory();
+
     // Add user bubble (transcript will fill it in)
     setMessages(prev => [...prev, { role: "user", content: "🎙️ …", isVoice: true }]);
     // Add empty bot bubble (text will stream into it)
@@ -110,6 +133,7 @@ export default function Home() {
     try {
       await sendVoiceQueryStream(
         blob,
+        history,
 
         // transcript arrives first — update user bubble
         (transcript) => {
@@ -327,6 +351,9 @@ export default function Home() {
     const content = override ?? input;
     if (!content.trim() || loading) return;
 
+    // Snapshot history BEFORE adding this turn's user + placeholder bubbles.
+    const history = buildHistory();
+
     setMessages(prev => [...prev, { role: "user", content }]);
     setInput("");
     setLoading(true);
@@ -335,6 +362,7 @@ export default function Home() {
     try {
       await sendTextQueryStream(
         content,
+        history,
         (token) => {
           setMessages(prev => {
             const updated = [...prev];
@@ -359,7 +387,7 @@ export default function Home() {
         { role: "bot", content: "Oops 😅 Something went wrong. Please try again." },
       ]);
     }
-  }, [input, loading]);
+  }, [input, loading, buildHistory]);
 
   const isVoiceActive = voiceState !== "idle";
 
@@ -371,20 +399,8 @@ export default function Home() {
             : { dot: "bg-green-400 animate-pulse", text: "Online & ready to serve" };
 
   return (
-    <main className="min-h-screen bg-orange-500 flex flex-col items-center justify-center p-4">
-      <div className="mb-5 text-center">
-        <h1 className="text-4xl sm:text-5xl font-extrabold text-white tracking-tight drop-shadow">
-          AI WAITER ! <span className="text-orange-900">🍽️</span>
-        </h1>
-        <p className="text-orange-100 text-xs mt-1.5 tracking-widest uppercase font-semibold">
-          AI Waiter at your service !!
-        </p>
-      </div>
-
-      <div
-        className="w-full max-w-2xl bg-orange-50 rounded-3xl shadow-2xl flex flex-col overflow-hidden"
-        style={{ height: "clamp(500px, 75vh, 700px)" }}
-      >
+    <main className="h-[100dvh] w-full bg-orange-500 flex items-stretch justify-center sm:items-center sm:p-4 overflow-hidden">
+      <div className="w-full h-full sm:max-w-md sm:h-[92vh] sm:max-h-[860px] bg-orange-50 sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden sm:ring-8 sm:ring-orange-900/10">
         <div className="bg-orange-600 px-5 py-4 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-3">
             <div className={`w-11 h-11 rounded-full bg-orange-800 flex items-center justify-center text-xl flex-shrink-0 shadow-inner transition-all duration-300 ${voiceState === "speaking" ? "ring-4 ring-orange-300 ring-offset-2 ring-offset-orange-600 scale-110" : ""}`}>

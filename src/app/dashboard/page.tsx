@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import TablesView from "../../../components/TablesView";
 
 const BASE = "http://localhost:8000";
 
@@ -44,6 +45,7 @@ export default function Dashboard() {
   const [loading, setLoading]         = useState(true);
   const [restaurantName, setRestaurantName] = useState("");
   const [updatingId, setUpdatingId]   = useState<number | null>(null);
+  const [tab, setTab]                 = useState<"orders" | "tables">("orders");
 
   const getToken = () => {
     if (typeof window === "undefined") return null;
@@ -142,6 +144,29 @@ export default function Dashboard() {
         </div>
       </header>
 
+      {/* Tab nav */}
+      <div className="px-6 pt-4 flex gap-1 border-b border-stone-800">
+        {(["orders", "tables"] as const).map(t => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`px-4 py-2.5 text-sm font-semibold rounded-t-lg transition-all capitalize ${
+              tab === t
+                ? "text-orange-400 border-b-2 border-orange-500 bg-stone-900/50"
+                : "text-stone-500 hover:text-stone-300 border-b-2 border-transparent"
+            }`}
+          >
+            {t === "orders" ? "📋 Orders" : "🍽️ Tables"}
+          </button>
+        ))}
+      </div>
+
+      {tab === "tables" && (
+        <TablesView onAuthFail={() => router.push("/dashboard/login")} />
+      )}
+
+      {tab === "orders" && (
+      <>
       {/* Stats bar */}
       <div className="px-6 py-4 flex gap-4 border-b border-stone-800">
         {[
@@ -228,6 +253,8 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+      </>
+      )}
     </main>
   );
 }
