@@ -14,9 +14,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AI Waiter",
-  description: "Order food with your AI waiter",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "AI Waiter" },
+  title: "OrderGenie — Your AI Waiter",
+  description:
+    "OrderGenie — the AI waiter. Guests scan a QR code, chat by text or voice, and explore your menu with natural prompts like 'spicy' or 'asian'. A SaaS for restaurants.",
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "OrderGenie" },
 };
 
 export const viewport: Viewport = {

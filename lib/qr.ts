@@ -17,5 +17,5 @@ export async function makeQR(text: string, size = 320): Promise<string> {
 export function tableUrl(tableId: number): string {
   const origin =
     typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
-  return `${origin}/?table=${tableId}`;
+  return `${origin}/chat?table=${tableId}`;
 }

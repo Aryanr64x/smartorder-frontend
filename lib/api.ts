@@ -124,6 +124,25 @@ export async function sendVoiceQuery(
   return res.data;
 }
 
+// ── Leads (marketing "Get started" form) ─────────────────────────
+export interface LeadInput {
+  name: string;
+  phone: string;
+  email: string;
+  restaurant_name: string;
+  city: string;
+}
+
+export interface LeadResponse {
+  lead_id: number;
+  message: string;
+}
+
+export async function createLead(input: LeadInput): Promise<LeadResponse> {
+  const res = await axios.post<LeadResponse>(`${BASE}/leads`, input);
+  return res.data;
+}
+
 export function base64ToArrayBuffer(b64: string): ArrayBuffer {
   const binary = atob(b64);
   const bytes  = new Uint8Array(binary.length);
