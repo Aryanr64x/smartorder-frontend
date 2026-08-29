@@ -277,8 +277,8 @@ export default function Landing() {
         <div className="hero__glow" aria-hidden="true"></div>
         <div className="container hero__grid">
           <div className="hero__copy">
-            <span className="pill reveal">🍽️ The AI waiter for modern restaurants</span>
-            <h1 className="reveal">Scan. Chat. <span className="grad">Discover the perfect dish.</span></h1>
+            <span className="pill reveal">🍽️ The Smart AI waiter for modern restaurants</span>
+            <h1 className="reveal"> Its time to fix <span className="grad"> QR Code Menu Ordering.</span></h1>
             <p className="lead reveal">
               OrderGenie is an AI waiter that lives behind the QR code on every table.
               Guests just describe what they&apos;re craving — <em>“something spicy”</em>, <em>“light &amp; asian”</em>,
