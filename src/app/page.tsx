@@ -99,10 +99,16 @@ export default function Landing() {
   // Older table QR codes point at `/?table=<id>`. Send those straight to the
   // customer chat instead of showing the marketing page to a seated guest.
   useEffect(() => {
-    const table = new URLSearchParams(window.location.search).get("table");
+    const params = new URLSearchParams(window.location.search);
+    const table = params.get("table");
     if (!table) return;
     setRedirecting(true);
-    router.replace(`/chat?table=${encodeURIComponent(table)}`);
+    // Carry the restaurant through when the QR has it. Older codes omit it and
+    // the backend then resolves the restaurant from the table id instead.
+    const qs = new URLSearchParams({ table });
+    const restaurant = params.get("restaurant");
+    if (restaurant) qs.set("restaurant", restaurant);
+    router.replace(`/chat?${qs.toString()}`);
   }, [router]);
 
   // ── Sticky nav shadow ──────────────────────────────────────────────

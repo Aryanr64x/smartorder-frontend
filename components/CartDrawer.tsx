@@ -2,21 +2,14 @@
 import { useState } from "react";
 import axios from "axios";
 import { useCart } from "./CartContext";
+import { getTableId } from "../lib/session";
+import { VegMark } from "./MenuItemButtons";
+import { formatPrice } from "../interfaces";
 
 const BASE = "http://localhost:8000";
 
-// Table the QR code opened us at (?table=<id>). Falls back to the seeded
-// default table when the app is opened directly without scanning a QR.
-const DEFAULT_TABLE_ID = 3;
-function getTableId(): number {
-  if (typeof window === "undefined") return DEFAULT_TABLE_ID;
-  const raw = new URLSearchParams(window.location.search).get("table");
-  const id = raw ? parseInt(raw, 10) : NaN;
-  return Number.isFinite(id) ? id : DEFAULT_TABLE_ID;
-}
-
 export default function CartDrawer({ onClose }: { onClose: () => void }) {
-  const { cart, addToCart, removeOne, removeAll, clearCart, totalItems } = useCart();
+  const { cart, addToCart, removeOne, removeAll, clearCart, totalItems, totalPrice } = useCart();
   const [ordering, setOrdering] = useState(false);
   const [ordered, setOrdered] = useState(false);
   const [orderId, setOrderId] = useState<number | null>(null);
@@ -121,36 +114,65 @@ export default function CartDrawer({ onClose }: { onClose: () => void }) {
               <p className="text-orange-400 text-sm">Add items from the menu to get started</p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {cart.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-orange-100 flex items-center justify-center text-lg flex-shrink-0">
-                      🍴
+            <div className="space-y-4">
+              <div className="space-y-2.5">
+                {cart.map((item) => (
+                  <div
+                    key={item.id}
+                    className="bg-white rounded-2xl p-3.5 shadow-sm border border-orange-100"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <VegMark veg={item.vegnonveg} />
+                          <p className="text-gray-900 font-semibold text-sm truncate">{item.name}</p>
+                        </div>
+                        <p className="text-gray-400 text-xs mt-0.5">{formatPrice(item.price)} each</p>
+                      </div>
+                      <p className="text-gray-900 font-bold text-sm flex-shrink-0">
+                        {formatPrice(item.price * item.quantity)}
+                      </p>
                     </div>
-                    <p className="text-gray-800 font-medium text-sm truncate">{item.name}</p>
-                  </div>
 
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <button
-                      onClick={() => removeOne(item.id)}
-                      className="w-7 h-7 rounded-full bg-orange-100 text-orange-600 font-bold text-lg flex items-center justify-center hover:bg-orange-200 transition-colors leading-none"
-                    >−</button>
-                    <span className="w-6 text-center text-gray-800 font-bold text-sm">{item.quantity}</span>
-                    <button
-                      onClick={() => addToCart(item.id, item.name)}
-                      className="w-7 h-7 rounded-full bg-orange-500 text-white font-bold text-lg flex items-center justify-center hover:bg-orange-600 transition-colors leading-none"
-                    >+</button>
-                    <button
-                      onClick={() => removeAll(item.id)}
-                      className="ml-1 w-7 h-7 rounded-full bg-red-50 text-red-400 flex items-center justify-center text-xs hover:bg-red-100 transition-colors"
-                    >🗑️</button>
+                    <div className="flex items-center justify-between mt-2.5">
+                      <button
+                        onClick={() => removeAll(item.id)}
+                        className="text-xs text-gray-400 hover:text-red-500 transition-colors"
+                      >Remove</button>
+                      <div className="flex items-center bg-orange-500 rounded-xl shadow-sm overflow-hidden">
+                        <button
+                          onClick={() => removeOne(item.id)}
+                          aria-label={`Remove one ${item.name}`}
+                          className="w-8 h-8 text-white font-bold text-lg flex items-center justify-center hover:bg-orange-600 transition-colors leading-none"
+                        >−</button>
+                        <span className="w-6 text-center text-white font-bold text-sm">{item.quantity}</span>
+                        <button
+                          onClick={() => addToCart(item)}
+                          aria-label={`Add one ${item.name}`}
+                          className="w-8 h-8 text-white font-bold text-lg flex items-center justify-center hover:bg-orange-600 transition-colors leading-none"
+                        >+</button>
+                      </div>
+                    </div>
                   </div>
+                ))}
+              </div>
+
+              {/* Bill summary */}
+              <div className="bg-white rounded-2xl p-4 shadow-sm border border-orange-100">
+                <p className="text-[11px] font-bold text-orange-600 uppercase tracking-wider mb-3">Bill details</p>
+                <div className="space-y-1.5">
+                  {cart.map((item) => (
+                    <div key={item.id} className="flex justify-between gap-3 text-xs text-gray-500">
+                      <span className="truncate">{item.name} × {item.quantity}</span>
+                      <span className="flex-shrink-0 tabular-nums">{formatPrice(item.price * item.quantity)}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
+                <div className="border-t border-dashed border-orange-200 mt-3 pt-3 flex justify-between items-baseline">
+                  <span className="text-gray-900 font-bold text-sm">To pay</span>
+                  <span className="text-gray-900 font-extrabold text-lg tabular-nums">{formatPrice(totalPrice)}</span>
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -158,16 +180,18 @@ export default function CartDrawer({ onClose }: { onClose: () => void }) {
         {/* Footer */}
         {!ordered && cart.length > 0 && (
           <div className="px-4 py-4 bg-white border-t-2 border-orange-100 flex-shrink-0 space-y-2">
-            <div className="flex justify-between text-sm text-gray-500 px-1">
-              <span>Total items</span>
-              <span className="font-bold text-gray-800">{totalItems}</span>
-            </div>
             <button
               onClick={handleOrder}
               disabled={ordering}
-              className="w-full bg-orange-500 text-white font-bold py-3 rounded-full text-sm hover:bg-orange-600 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md"
+              className="w-full bg-orange-500 text-white font-bold pl-5 pr-4 py-3 rounded-2xl text-sm hover:bg-orange-600 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-orange-500/25 flex items-center justify-between"
             >
-              {ordering ? "Placing Order…" : "Place Order 🍽️"}
+              <span className="flex flex-col items-start leading-tight">
+                <span className="text-base font-extrabold tabular-nums">{formatPrice(totalPrice)}</span>
+                <span className="text-[10px] font-semibold text-orange-100 uppercase tracking-wide">
+                  {totalItems} item{totalItems !== 1 ? "s" : ""}
+                </span>
+              </span>
+              <span>{ordering ? "Placing Order…" : "Place Order →"}</span>
             </button>
             <button
               onClick={clearCart}

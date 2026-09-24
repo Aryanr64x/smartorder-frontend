@@ -86,9 +86,9 @@ export default function ChatMessages({ messages, loading, voiceState, onSuggesti
             </div>
 
             {msg.role === "bot" && msg.items && msg.items.length > 0 && (
-              <div className="ml-9 mt-2">
-                <p className="text-xs font-bold text-orange-600 uppercase tracking-wider mb-1.5">
-                  🛒 Tap to add to cart
+              <div className="ml-9 mt-2 w-[calc(100%-2.25rem)]">
+                <p className="text-[11px] font-bold text-orange-600 uppercase tracking-wider mb-1.5">
+                  🛒 Add to your order
                 </p>
                 <MenuItemButtons items={msg.items} />
               </div>

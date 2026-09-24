@@ -73,16 +73,40 @@ export default function Chat() {
     then?.();
   }, []);
 
-  const playBase64Audio = useCallback(async (b64: string, onEnd: () => void) => {
+  // Safari only lets an AudioContext play if it was created/resumed inside a
+  // user gesture, so call this synchronously from the mic button click.
+  const unlockAudio = useCallback(() => {
+    if (!audioCtxRef.current || audioCtxRef.current.state === "closed") {
+      audioCtxRef.current = new AudioContext();
+    }
+    const ctx = audioCtxRef.current;
+    if (ctx.state === "suspended") ctx.resume().catch(() => { });
+    // Playing a silent buffer finishes the unlock on Safari/iOS.
+    const src = ctx.createBufferSource();
+    src.buffer = ctx.createBuffer(1, 1, 22050);
+    src.connect(ctx.destination);
+    src.start(0);
+  }, []);
+
+  const playBase64Audio = useCallback(async (chunks: string[], onEnd: () => void) => {
     try {
       if (!audioCtxRef.current || audioCtxRef.current.state === "closed") {
         audioCtxRef.current = new AudioContext();
       }
       const ctx = audioCtxRef.current;
-      if (ctx.state === "suspended") await ctx.resume();
-      const bin = atob(b64);
-      const buf = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      // Don't await: outside a user gesture Safari's resume() never settles.
+      if (ctx.state === "suspended") ctx.resume().catch(() => { });
+      // Decode each base64 chunk separately — every chunk carries its own
+      // padding, so joining the strings produces invalid base64.
+      const parts = chunks.map((b64) => {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      });
+      const buf = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+      let offset = 0;
+      for (const p of parts) { buf.set(p, offset); offset += p.length; }
       const audioBuf = await ctx.decodeAudioData(buf.buffer);
       const src = ctx.createBufferSource();
       src.buffer = audioBuf;
@@ -181,9 +205,7 @@ export default function Chat() {
         // done — concatenate all chunks and play
         () => {
           if (audioChunks.length > 0) {
-            // All chunks are base64 mp3 fragments — join and play
-            const fullAudio = audioChunks.join("");
-            playBase64Audio(fullAudio, () => {
+            playBase64Audio(audioChunks, () => {
               setVoiceState("idle");
               onResponseComplete();
             });
@@ -342,9 +364,10 @@ export default function Chat() {
   useEffect(() => () => { stopRecordingFn(); }, [stopRecordingFn]);
 
   const toggleVoice = useCallback(() => {
+    unlockAudio();
     if (voiceState === "idle") startRecordingFn();
     else if (voiceState === "listening") stopRecordingFn();
-  }, [voiceState, startRecordingFn, stopRecordingFn]);
+  }, [voiceState, startRecordingFn, stopRecordingFn, unlockAudio]);
 
   // ── Text send (streaming) ─────────────────────────────────────────
   const sendMessage = useCallback(async (override?: string) => {

@@ -13,9 +13,13 @@ export async function makeQR(text: string, size = 320): Promise<string> {
   });
 }
 
-/** The URL a table's QR code points at — opens the customer app scoped to that table. */
-export function tableUrl(tableId: number): string {
+/**
+ * The URL a table's QR code points at — opens the customer app scoped to that
+ * table AND its restaurant, so the chat only ever retrieves that restaurant's
+ * menu items.
+ */
+export function tableUrl(tableId: number, restaurantId: number): string {
   const origin =
     typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
-  return `${origin}/chat?table=${tableId}`;
+  return `${origin}/chat?table=${tableId}&restaurant=${restaurantId}`;
 }

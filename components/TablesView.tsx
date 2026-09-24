@@ -112,7 +112,7 @@ function TableCard({
   onZoom: () => void;
 }) {
   const [qr, setQr] = useState<string>("");
-  const url = tableUrl(table.id);
+  const url = tableUrl(table.id, table.restaurant_id);
 
   useEffect(() => {
     makeQR(url, 240).then(setQr);
@@ -183,7 +183,7 @@ function TableCard({
 
 function QRModal({ table, onClose }: { table: Table; onClose: () => void }) {
   const [qr, setQr] = useState("");
-  const url = tableUrl(table.id);
+  const url = tableUrl(table.id, table.restaurant_id);
   useEffect(() => {
     makeQR(url, 640).then(setQr);
   }, [url]);
