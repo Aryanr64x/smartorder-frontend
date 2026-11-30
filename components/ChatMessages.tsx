@@ -2,6 +2,7 @@
 import { useRef, useEffect } from "react";
 import { Message, VoiceState,  } from "../interfaces";
 import MenuItemButtons from "./MenuItemButtons";
+import { DishDetailCard } from "./DishDetails";
 import SpeakingAnimation from "./SpeakingAnimation";
 
 interface ChatMessagesProps {
@@ -87,10 +88,16 @@ export default function ChatMessages({ messages, loading, voiceState, onSuggesti
 
             {msg.role === "bot" && msg.items && msg.items.length > 0 && (
               <div className="ml-9 mt-2 w-[calc(100%-2.25rem)]">
-                <p className="text-[11px] font-bold text-orange-600 uppercase tracking-wider mb-1.5">
-                  🛒 Add to your order
-                </p>
-                <MenuItemButtons items={msg.items} />
+                {msg.view === "detail" && msg.items.length === 1 ? (
+                  <DishDetailCard item={msg.items[0]} />
+                ) : (
+                  <>
+                    <p className="text-[11px] font-bold text-orange-600 uppercase tracking-wider mb-1.5">
+                      🛒 Add to your order
+                    </p>
+                    <MenuItemButtons items={msg.items} />
+                  </>
+                )}
               </div>
             )}
           </div>

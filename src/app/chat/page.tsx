@@ -46,6 +46,13 @@ export default function Chat() {
       }));
   }, []);
 
+  // Ids of the dishes shown in the latest bot reply, in display order — lets
+  // the backend resolve "tell me about the second one" / "is it spicy?".
+  const shownItemIds = useCallback((): number[] => {
+    const lastBot = [...messagesRef.current].reverse().find((m) => m.role === "bot" && m.items?.length);
+    return lastBot?.items?.map((i) => i.id) ?? [];
+  }, []);
+
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
@@ -145,6 +152,7 @@ export default function Chat() {
 
     // Snapshot history BEFORE we add the placeholder bubbles for this turn.
     const history = buildHistory();
+    const shownIds = shownItemIds();
 
     // Add user bubble (transcript will fill it in)
     setMessages(prev => [...prev, { role: "user", content: "🎙️ …", isVoice: true }]);
@@ -158,6 +166,7 @@ export default function Chat() {
       await sendVoiceQueryStream(
         blob,
         history,
+        shownIds,
 
         // transcript arrives first — update user bubble
         (transcript) => {
@@ -172,7 +181,7 @@ export default function Chat() {
         },
 
         // full text + items arrive after LLM finishes — fill bot bubble
-        (text, items) => {
+        (text, items, view) => {
           setLoading(false);
           setVoiceState("speaking");
 
@@ -190,7 +199,7 @@ export default function Chat() {
               // Set items only after full text is shown
               setMessages(prev => {
                 const u = [...prev];
-                u[u.length - 1] = { ...u[u.length - 1], items };
+                u[u.length - 1] = { ...u[u.length - 1], items, view };
                 return u;
               });
             }
@@ -376,6 +385,7 @@ export default function Chat() {
 
     // Snapshot history BEFORE adding this turn's user + placeholder bubbles.
     const history = buildHistory();
+    const shownIds = shownItemIds();
 
     setMessages(prev => [...prev, { role: "user", content }]);
     setInput("");
@@ -386,6 +396,7 @@ export default function Chat() {
       await sendTextQueryStream(
         content,
         history,
+        shownIds,
         (token) => {
           setMessages(prev => {
             const updated = [...prev];
@@ -394,10 +405,10 @@ export default function Chat() {
             return updated;
           });
         },
-        (items) => {
+        (items, view) => {
           setMessages(prev => {
             const updated = [...prev];
-            updated[updated.length - 1] = { ...updated[updated.length - 1], items };
+            updated[updated.length - 1] = { ...updated[updated.length - 1], items, view };
             return updated;
           });
           setLoading(false);
@@ -410,7 +421,7 @@ export default function Chat() {
         { role: "bot", content: "Oops 😅 Something went wrong. Please try again." },
       ]);
     }
-  }, [input, loading, buildHistory]);
+  }, [input, loading, buildHistory, shownItemIds]);
 
   const isVoiceActive = voiceState !== "idle";
 

@@ -1,6 +1,6 @@
 import axios from "axios";
 import { getTableId, getRestaurantId } from "./session";
-import type { MenuItem } from "../interfaces";
+import type { MenuItem, MenuView } from "../interfaces";
 
 const BASE = "http://localhost:8000";
 
@@ -34,11 +34,14 @@ export async function sendTextQuery(
 }
 
 // ── Text streaming ────────────────────────────────────────────────
+// shownItemIds: dishes on screen in the latest bot reply, in display order, so
+// the backend can resolve "tell me about the second one".
 export async function sendTextQueryStream(
   query: string,
   history: HistoryTurn[],
+  shownItemIds: number[],
   onToken: (token: string) => void,
-  onDone: (items: MenuItem[]) => void
+  onDone: (items: MenuItem[], view: MenuView) => void
 ): Promise<void> {
   const res = await fetch(`${BASE}/menu/stream`, {
     method: "POST",
@@ -46,6 +49,7 @@ export async function sendTextQueryStream(
     body: JSON.stringify({
       query,
       history,
+      shown_item_ids: shownItemIds,
       table_id: getTableId(),
       restaurant_id: getRestaurantId(),
     }),
@@ -69,7 +73,7 @@ export async function sendTextQueryStream(
       try {
         const data = JSON.parse(line.slice(6));
         if (data.token) onToken(data.token);
-        if (data.done)  onDone(data.items ?? []);
+        if (data.done)  onDone(data.items ?? [], data.view === "detail" ? "detail" : "list");
       } catch {
         console.warn("Failed to parse SSE:", line);
       }
@@ -81,8 +85,9 @@ export async function sendTextQueryStream(
 export async function sendVoiceQueryStream(
   audioBlob: Blob,
   history: HistoryTurn[],
+  shownItemIds: number[],
   onTranscript: (text: string) => void,
-  onText: (text: string, items: MenuItem[]) => void,
+  onText: (text: string, items: MenuItem[], view: MenuView) => void,
   onAudioChunk: (base64: string) => void,
   onDone: () => void
 ): Promise<void> {
@@ -91,6 +96,7 @@ export async function sendVoiceQueryStream(
   form.append("history", JSON.stringify(history));
   form.append("table_id", String(getTableId()));
   form.append("restaurant_id", String(getRestaurantId()));
+  form.append("shown_item_ids", JSON.stringify(shownItemIds));
 
   const res = await fetch(`${BASE}/menu/voice/stream`, {
     method: "POST",
@@ -115,7 +121,7 @@ export async function sendVoiceQueryStream(
       try {
         const data = JSON.parse(line.slice(6));
         if (data.type === "transcript")  onTranscript(data.content);
-        if (data.type === "text")        onText(data.content, data.items ?? []);
+        if (data.type === "text")        onText(data.content, data.items ?? [], data.view === "detail" ? "detail" : "list");
         if (data.type === "audio_chunk") onAudioChunk(data.data);
         if (data.type === "done")        onDone();
       } catch {
